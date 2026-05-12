@@ -1,5 +1,4 @@
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs;
 use std::path::PathBuf;
 
 use chrono::{Local, NaiveDate};
@@ -40,14 +39,37 @@ pub fn add_run(
     let path = data_file()?;
     let shoe_str = shoe.unwrap_or_default();
     let time_str = time.unwrap_or_default();
-    let line = format!("- {date}: {distance} | {shoe_str} | {time_str}\n");
+    let new_line = format!("- {date}: {distance} | {shoe_str} | {time_str}");
 
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-        .map_err(|e| e.to_string())?;
-    file.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
+    // Read existing content, append new entry, re-sort descending by date, rewrite.
+    let existing = if path.exists() {
+        fs::read_to_string(&path).map_err(|e| e.to_string())?
+    } else {
+        String::new()
+    };
+
+    let mut all_lines: Vec<String> = existing
+        .lines()
+        .map(|l| l.to_string())
+        .collect();
+    all_lines.push(new_line);
+
+    // Separate run lines (start with "- ") from non-run lines (headers, blanks).
+    let mut run_lines: Vec<String> = all_lines
+        .iter()
+        .filter(|l| parse_line(l).is_some())
+        .cloned()
+        .collect();
+
+    // Sort run lines descending by date (date is the first token after "- ").
+    run_lines.sort_by(|a, b| {
+        let date_a = a.trim_start_matches("- ").split(':').next().unwrap_or("").trim();
+        let date_b = b.trim_start_matches("- ").split(':').next().unwrap_or("").trim();
+        date_b.cmp(date_a)
+    });
+
+    let content = run_lines.join("\n") + "\n";
+    fs::write(&path, content).map_err(|e| e.to_string())?;
 
     get_runs()
 }
