@@ -6,15 +6,15 @@ const inter = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-seri
 const theme = createTheme({
   palette: {
     background: {
-      default: '#F7F5F2',
-      paper: '#FFFFFF',
+      default: '#EEE9DF',
+      paper: '#EEE9DF',
     },
     primary: {
-      main: '#1A1A1A',
+      main: '#1B2632',
     },
     text: {
-      primary: '#1A1A1A',
-      secondary: '#6B6B6B',
+      primary: '#1B2632',
+      secondary: '#1B2632',
     },
   },
   typography: {
