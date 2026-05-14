@@ -13,8 +13,8 @@
     "windows": [
       {
         "title": "Running Calculator",
-        "width": 480,
-        "height": 640,
+        "width": 720,
+        "height": 768,
         "resizable": false,
         "center": true
       }

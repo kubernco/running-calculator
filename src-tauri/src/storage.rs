@@ -21,6 +21,67 @@ fn data_file() -> Result<PathBuf, String> {
     Ok(dir.join(format!("{year}.md")))
 }
 
+pub fn data_file_path() -> Result<PathBuf, String> {
+    data_file()
+}
+
+pub fn update_run(
+    original_date: String,
+    original_distance: f64,
+    original_shoe: String,
+    original_time: String,
+    new_date: String,
+    new_distance: f64,
+    new_shoe: Option<String>,
+    new_time: Option<String>,
+) -> Result<(), String> {
+    let path = data_file()?;
+    if !path.exists() {
+        return Err("No runs file found.".into());
+    }
+    let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let new_shoe_str = new_shoe.unwrap_or_default();
+    let new_time_str = new_time.unwrap_or_default();
+
+    let mut found = false;
+    let mut lines: Vec<String> = content
+        .lines()
+        .map(|line| {
+            if !found {
+                if let Some(run) = parse_line(line) {
+                    if run.date == original_date
+                        && (run.distance - original_distance).abs() < 0.001
+                        && run.shoe == original_shoe
+                        && run.time == original_time
+                    {
+                        found = true;
+                        return format!(
+                            "- {new_date}: {new_distance} | {new_shoe_str} | {new_time_str}"
+                        );
+                    }
+                }
+            }
+            line.to_string()
+        })
+        .collect();
+
+    if !found {
+        return Err("Run not found.".into());
+    }
+
+    let mut run_lines: Vec<String> =
+        lines.iter().filter(|l| parse_line(l).is_some()).cloned().collect();
+    run_lines.sort_by(|a, b| {
+        let date_a = a.trim_start_matches("- ").split(':').next().unwrap_or("").trim();
+        let date_b = b.trim_start_matches("- ").split(':').next().unwrap_or("").trim();
+        date_b.cmp(date_a)
+    });
+    lines = run_lines;
+
+    fs::write(&path, lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 pub fn get_runs() -> Result<Vec<Run>, String> {
     let path = data_file()?;
     if !path.exists() {

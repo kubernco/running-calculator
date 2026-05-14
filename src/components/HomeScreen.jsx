@@ -1,4 +1,4 @@
-import { Box, Button, Typography, Snackbar, Alert, Link, Table, TableBody, TableRow, TableCell } from '@mui/material';
+import { Box, Button, Typography, Snackbar, Alert, Link, Table, TableBody, TableRow, TableCell, Stack } from '@mui/material';
 import TrackVisualization from './TrackVisualization';
 
 const MARATHON_MI = 26.2;
@@ -9,7 +9,7 @@ function shoeName(shoe) {
   return colon >= 0 ? shoe.slice(colon + 1) : shoe;
 }
 
-export default function HomeScreen({ metrics, runs = [], onLogRun, onViewAll, toast, onToastClose }) {
+export default function HomeScreen({ metrics, runs = [], onLogRun, onViewAll, onOpenDataFile, toast, onToastClose }) {
   const { total_miles = 0, marathon_count = 0, track_progress = 0 } = metrics;
   const pct = (track_progress * 100).toFixed(1);
   const recentRuns = runs.slice(0, 3);
@@ -57,7 +57,7 @@ export default function HomeScreen({ metrics, runs = [], onLogRun, onViewAll, to
         <Typography
           variant="body2"
           color="text.secondary"
-          sx={{ textAlign: 'center', mt: 1.5, fontSize: 12 }}
+          sx={{ textAlign: 'center', mt: 0.5, fontSize: 12, fontStyle: 'italic' }}
         >
           {pct}% of current marathon · {(MARATHON_MI - (total_miles % MARATHON_MI)).toFixed(2)} mi to next
         </Typography>
@@ -105,17 +105,34 @@ export default function HomeScreen({ metrics, runs = [], onLogRun, onViewAll, to
       </Box>
 
       {/* Footer */}
-      <Box sx={{ textAlign: 'center' }}>
+      <Stack spacing={1} alignItems="center" sx={{ mt: 4 }}>
+        <Button
+          variant="outlined"
+          onClick={onViewAll}
+          disableElevation
+          sx={{
+            borderColor: '#1B2632',
+            color: '#1B2632',
+            px: 6,
+            py: 1.5,
+            borderRadius: 3,
+            fontSize: 15,
+            fontWeight: 600,
+            '&:hover': { borderColor: '#2a3d50', color: '#2a3d50', bgcolor: 'transparent' },
+          }}
+        >
+          View All Runs
+        </Button>
         <Link
           component="button"
           variant="caption"
           underline="hover"
-          onClick={onViewAll}
+          onClick={onOpenDataFile}
           sx={{ color: 'text.secondary', fontSize: 12 }}
         >
-          View all runs
+          Open data file
         </Link>
-      </Box>
+      </Stack>
 
       <Snackbar
         open={!!toast}
