@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import theme from './theme';
 import HomeScreen from './components/HomeScreen';
@@ -10,7 +11,8 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [toast, setToast] = useState('');
-  const { runs, metrics, error, refresh, addRun } = useRuns();
+  const { runs, metrics, error, refresh, addRun, updateRun } = useRuns();
+  const openDataFile = useCallback(() => invoke('open_data_file'), []);
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -18,6 +20,11 @@ export default function App() {
     await addRun(params);
     setToast(`Logged ${params.distance} miles!`);
     setModalOpen(false);
+  };
+
+  const handleUpdate = async (params) => {
+    await updateRun(params);
+    setToast('Run updated!');
   };
 
   return (
@@ -28,6 +35,7 @@ export default function App() {
         runs={runs}
         onLogRun={() => setModalOpen(true)}
         onViewAll={() => setViewerOpen(true)}
+        onOpenDataFile={openDataFile}
         toast={toast}
         onToastClose={() => setToast('')}
       />
@@ -41,6 +49,7 @@ export default function App() {
         open={viewerOpen}
         onClose={() => setViewerOpen(false)}
         runs={runs}
+        onUpdateRun={handleUpdate}
       />
     </ThemeProvider>
   );

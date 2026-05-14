@@ -33,6 +33,39 @@ fn add_run(
 }
 
 #[tauri::command]
+fn update_run(
+    original_date: String,
+    original_distance: f64,
+    original_shoe: String,
+    original_time: String,
+    date: String,
+    distance: f64,
+    shoe: Option<String>,
+    time: Option<String>,
+) -> Result<(), String> {
+    if distance <= 0.0 {
+        return Err("Distance must be a positive number.".into());
+    }
+    let today = Local::now().date_naive();
+    let run_date =
+        NaiveDate::parse_from_str(&date, "%Y-%m-%d").map_err(|_| "Invalid date.".to_string())?;
+    if run_date > today {
+        return Err("Date cannot be in the future.".into());
+    }
+    storage::update_run(original_date, original_distance, original_shoe, original_time, date, distance, shoe, time)
+}
+
+#[tauri::command]
+fn open_data_file() -> Result<(), String> {
+    let path = storage::data_file_path()?;
+    std::process::Command::new("open")
+        .arg(path)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
 fn get_metrics() -> Result<Metrics, String> {
     let runs = storage::get_runs()?;
     Ok(metrics::compute(&runs))
@@ -45,7 +78,7 @@ fn get_today() -> String {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_runs, add_run, get_metrics, get_today])
+        .invoke_handler(tauri::generate_handler![get_runs, add_run, update_run, open_data_file, get_metrics, get_today])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -29,5 +29,19 @@ export function useRuns() {
     await refresh();
   }, [refresh]);
 
-  return { runs, metrics, error, refresh, addRun };
+  const updateRun = useCallback(async ({ originalDate, originalDistance, originalShoe, originalTime, date, distance, shoe, time }) => {
+    await invoke('update_run', {
+      originalDate,
+      originalDistance: parseFloat(originalDistance),
+      originalShoe,
+      originalTime,
+      date,
+      distance: parseFloat(distance),
+      shoe: shoe || null,
+      time: time || null,
+    });
+    await refresh();
+  }, [refresh]);
+
+  return { runs, metrics, error, refresh, addRun, updateRun };
 }
