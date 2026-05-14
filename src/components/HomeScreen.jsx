@@ -1,11 +1,18 @@
-import { Box, Button, Typography, Snackbar, Alert } from '@mui/material';
+import { Box, Button, Typography, Snackbar, Alert, Link, Table, TableBody, TableRow, TableCell } from '@mui/material';
 import TrackVisualization from './TrackVisualization';
 
 const MARATHON_MI = 26.2;
 
-export default function HomeScreen({ metrics, onLogRun, toast, onToastClose }) {
+function shoeName(shoe) {
+  if (!shoe) return '';
+  const colon = shoe.indexOf(':');
+  return colon >= 0 ? shoe.slice(colon + 1) : shoe;
+}
+
+export default function HomeScreen({ metrics, runs = [], onLogRun, onViewAll, toast, onToastClose }) {
   const { total_miles = 0, marathon_count = 0, track_progress = 0 } = metrics;
   const pct = (track_progress * 100).toFixed(1);
+  const recentRuns = runs.slice(0, 3);
 
   return (
     <Box
@@ -18,6 +25,7 @@ export default function HomeScreen({ metrics, onLogRun, toast, onToastClose }) {
         px: 3,
         py: 4,
         bgcolor: 'background.default',
+        minHeight: '100vh',
       }}
     >
       {/* Header */}
@@ -46,8 +54,6 @@ export default function HomeScreen({ metrics, onLogRun, toast, onToastClose }) {
           marathonCount={marathon_count}
           totalMiles={total_miles}
         />
-
-        {/* Progress label below track */}
         <Typography
           variant="body2"
           color="text.secondary"
@@ -57,27 +63,60 @@ export default function HomeScreen({ metrics, onLogRun, toast, onToastClose }) {
         </Typography>
       </Box>
 
-      {/* Log Run button */}
-      <Button
-        variant="contained"
-        size="large"
-        onClick={onLogRun}
-        disableElevation
-        sx={{
-          bgcolor: '#1A1A1A',
-          color: '#fff',
-          px: 6,
-          py: 1.5,
-          borderRadius: 3,
-          fontSize: 15,
-          fontWeight: 600,
-          '&:hover': { bgcolor: '#333' },
-        }}
-      >
-        Log Run
-      </Button>
+      {/* Log Run button + recent runs */}
+      <Box sx={{ width: '100%', maxWidth: 400, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
+        <Button
+          variant="contained"
+          size="large"
+          onClick={onLogRun}
+          disableElevation
+          sx={{
+            bgcolor: '#1B2632',
+            color: '#EEE9DF',
+            px: 6,
+            py: 1.5,
+            borderRadius: 3,
+            fontSize: 15,
+            fontWeight: 600,
+            '&:hover': { bgcolor: '#2a3d50' },
+          }}
+        >
+          Log Run
+        </Button>
 
-      {/* Success toast */}
+        {recentRuns.length > 0 && (
+          <Box sx={{ width: '100%' }}>
+            <Typography variant="caption" color="text.secondary" sx={{ mb: 0.5, display: 'block', textAlign: 'center', letterSpacing: 1, textTransform: 'uppercase', fontSize: 11 }}>
+              Recent Runs
+            </Typography>
+            <Table size="small">
+              <TableBody>
+                {recentRuns.map((r, i) => (
+                  <TableRow key={i}>
+                    <TableCell sx={{ fontSize: 13, color: 'text.primary', border: 'none', py: 0.75 }}>{r.date}</TableCell>
+                    <TableCell sx={{ fontSize: 13, color: 'text.primary', border: 'none', py: 0.75, textAlign: 'right' }}>{r.distance} mi</TableCell>
+                    <TableCell sx={{ fontSize: 13, color: 'text.secondary', border: 'none', py: 0.75, textAlign: 'right' }}>{r.time}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Box>
+        )}
+      </Box>
+
+      {/* Footer */}
+      <Box sx={{ textAlign: 'center' }}>
+        <Link
+          component="button"
+          variant="caption"
+          underline="hover"
+          onClick={onViewAll}
+          sx={{ color: 'text.secondary', fontSize: 12 }}
+        >
+          View all runs
+        </Link>
+      </Box>
+
       <Snackbar
         open={!!toast}
         autoHideDuration={3000}

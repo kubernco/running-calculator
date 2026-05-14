@@ -1,37 +1,86 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
-  Button, TextField, Stack, Alert,
+  Button, TextField, Stack, Alert, Autocomplete,
 } from '@mui/material';
 
 function todayStr() {
   return new Date().toISOString().split('T')[0];
 }
 
-const EMPTY_FORM = { distance: '', shoe: '', time: '' };
+function shoeName(shoe) {
+  if (!shoe) return '';
+  const colon = shoe.indexOf(':');
+  return colon >= 0 ? shoe.slice(colon + 1) : shoe;
+}
 
-export default function LogRunModal({ open, onClose, onSubmit }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+function nextShoeNumber(existingShoes) {
+  let max = 0;
+  for (const s of existingShoes) {
+    const colon = s.indexOf(':');
+    if (colon >= 0) {
+      const n = parseInt(s.slice(0, colon), 10);
+      if (!isNaN(n) && n > max) max = n;
+    }
+  }
+  return String(max + 1).padStart(3, '0');
+}
+
+function buildShoeValue(inputName, existingShoes) {
+  // If this name already exists (ignoring case), return the original stored value.
+  const match = existingShoes.find(
+    (s) => shoeName(s).toLowerCase() === inputName.toLowerCase()
+  );
+  if (match) return match;
+  // New shoe: assign the next sequential number.
+  return `${nextShoeNumber(existingShoes)}:${inputName}`;
+}
+
+function isValidElapsed(val) {
+  if (!val) return true; // optional
+  return /^\d+:[0-5]\d$/.test(val);
+}
+
+export default function LogRunModal({ open, onClose, onSubmit, runs = [] }) {
+  const [distance, setDistance] = useState('');
   const [date, setDate] = useState(todayStr());
+  const [shoeInput, setShoeInput] = useState('');
+  const [time, setTime] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const uniqueShoes = useMemo(() => {
+    const seen = new Set();
+    const result = [];
+    for (const r of runs) {
+      if (r.shoe && !seen.has(r.shoe)) {
+        seen.add(r.shoe);
+        result.push(r.shoe);
+      }
+    }
+    return result;
+  }, [runs]);
+
+  const shoeOptions = useMemo(
+    () => uniqueShoes.map((s) => ({ label: shoeName(s), value: s })),
+    [uniqueShoes]
+  );
+
   useEffect(() => {
     if (open) {
-      setForm(EMPTY_FORM);
+      setDistance('');
       setDate(todayStr());
+      setTime('');
       setError('');
+      // Default to most recent run's shoe name.
+      const recent = runs[0]?.shoe;
+      setShoeInput(recent ? shoeName(recent) : '');
     }
-  }, [open]);
-
-  const handleChange = (field) => (e) => {
-    setForm((f) => ({ ...f, [field]: e.target.value }));
-    setError('');
-  };
+  }, [open, runs]);
 
   const handleSubmit = useCallback(async () => {
-    const distance = parseFloat(form.distance);
-    if (!form.distance || isNaN(distance) || distance <= 0) {
+    const dist = parseFloat(distance);
+    if (!distance || isNaN(dist) || dist <= 0) {
       setError('Distance must be a positive number.');
       return;
     }
@@ -39,16 +88,25 @@ export default function LogRunModal({ open, onClose, onSubmit }) {
       setError('Date cannot be in the future.');
       return;
     }
+    if (!isValidElapsed(time)) {
+      setError('Time must be in H:MM format (e.g. 1:30).');
+      return;
+    }
+
+    const shoeValue = shoeInput.trim()
+      ? buildShoeValue(shoeInput.trim(), uniqueShoes)
+      : '';
+
     setSubmitting(true);
     try {
-      await onSubmit({ date, distance, shoe: form.shoe, time: form.time });
+      await onSubmit({ date, distance: dist, shoe: shoeValue, time: time || null });
       onClose();
     } catch (err) {
       setError(String(err));
     } finally {
       setSubmitting(false);
     }
-  }, [form, date, onSubmit, onClose]);
+  }, [distance, date, time, shoeInput, uniqueShoes, onSubmit, onClose]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') handleSubmit();
@@ -69,10 +127,10 @@ export default function LogRunModal({ open, onClose, onSubmit }) {
             label="Distance (miles) *"
             type="number"
             inputProps={{ min: 0.01, step: 0.01 }}
-            value={form.distance}
-            onChange={handleChange('distance')}
+            value={distance}
+            onChange={(e) => { setDistance(e.target.value); setError(''); }}
             autoFocus
-            error={!!error && (!form.distance || isNaN(parseFloat(form.distance)))}
+            error={!!error && (!distance || isNaN(parseFloat(distance)))}
           />
 
           <TextField
@@ -83,19 +141,23 @@ export default function LogRunModal({ open, onClose, onSubmit }) {
             InputLabelProps={{ shrink: true }}
           />
 
-          <TextField
-            label="Shoe (optional)"
-            value={form.shoe}
-            onChange={handleChange('shoe')}
-            placeholder="e.g. Nike Pegasus"
+          <Autocomplete
+            freeSolo
+            options={shoeOptions}
+            getOptionLabel={(opt) => (typeof opt === 'string' ? opt : opt.label)}
+            inputValue={shoeInput}
+            onInputChange={(_, val) => { setShoeInput(val); setError(''); }}
+            renderInput={(params) => (
+              <TextField {...params} label="Shoe (optional)" placeholder="e.g. Nike Pegasus" />
+            )}
           />
 
           <TextField
-            label="Time (optional)"
-            type="time"
-            value={form.time}
-            onChange={handleChange('time')}
-            InputLabelProps={{ shrink: true }}
+            label="Elapsed time (optional)"
+            value={time}
+            onChange={(e) => { setTime(e.target.value); setError(''); }}
+            placeholder="e.g. 1:30"
+            inputProps={{ pattern: '\\d+:[0-5]\\d' }}
           />
         </Stack>
       </DialogContent>
@@ -104,7 +166,13 @@ export default function LogRunModal({ open, onClose, onSubmit }) {
         <Button onClick={onClose} variant="outlined" color="inherit">
           Cancel
         </Button>
-        <Button onClick={handleSubmit} variant="contained" disabled={submitting} disableElevation>
+        <Button
+          onClick={handleSubmit}
+          variant="contained"
+          disabled={submitting}
+          disableElevation
+          sx={{ bgcolor: '#1B2632', '&:hover': { bgcolor: '#2a3d50' } }}
+        >
           {submitting ? 'Saving…' : 'Log Run'}
         </Button>
       </DialogActions>
