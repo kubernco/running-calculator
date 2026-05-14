@@ -5,3 +5,4 @@ dist/
 # Rust / Tauri
 src-tauri/target/
 src-tauri/WixTools/
+PROPOSED_UPDATE.md
